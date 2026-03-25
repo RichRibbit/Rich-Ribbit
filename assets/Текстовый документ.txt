@@ -1,0 +1,55 @@
+Куда класть картинки
+
+Все картинки PNG 32×32 с прозрачным фоном.
+
+Герой (одна картинка)
+
+Клади сюда:
+
+assets/hero.png
+
+Оружия
+
+Клади сюда:
+
+assets/weapons/wand.png
+assets/weapons/knife.png
+assets/weapons/axe.png
+assets/weapons/lightning.png
+assets/weapons/water.png
+assets/weapons/garlic.png
+assets/weapons/bible.png
+assets/weapons/fireball.png
+assets/weapons/whip.png
+assets/weapons/bomb.png
+
+Пассивки
+
+Клади сюда:
+
+assets/passives/tome.png
+assets/passives/bracer.png
+assets/passives/candel.png
+assets/passives/boots.png
+assets/passives/heart.png
+assets/passives/magnet.png
+assets/passives/spinach.png
+
+Враги
+
+Клади сюда:
+
+assets/enemies/swarm.png
+assets/enemies/runner.png
+assets/enemies/tank.png
+assets/enemies/brute.png
+assets/enemies/shooter.png
+assets/enemies/elite.png
+assets/enemies/event.png
+
+UI
+
+Клади сюда:
+
+assets/ui/chest.png
+assets/ui/xp_orb.png

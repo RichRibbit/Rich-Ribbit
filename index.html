@@ -1,0 +1,2211 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Rich Ribbit - mini-game</title>
+  <style>
+    html, body { margin:0; height:100%; background:#A8AD84; color:#2b2b2b; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial; }
+    canvas {
+  display:block;
+  width:100vw;
+  height:100vh;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+    body{ letter-spacing:.5px; text-transform:uppercase; }
+
+    /* CRT scanlines */
+    body:before{
+      content:"";
+      position:fixed; inset:0;
+      pointer-events:none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255,255,255,.03) 0px,
+        rgba(255,255,255,.03) 1px,
+        rgba(0,0,0,0) 3px,
+        rgba(0,0,0,0) 4px
+      );
+      mix-blend-mode: overlay;
+      opacity:.26;
+      z-index: 999;
+    }
+
+    .timerTop {
+      position:fixed; left:50%; top:10px; transform:translateX(-50%);
+      background: rgba(110,115,86,.85);;
+      border: 2px solid #6E7356;
+      padding: 8px 14px;
+      font-weight: 900;
+      pointer-events:none;
+      z-index: 9;
+      text-shadow: none; 2px 0 0 #6E7356, -2px 0 0 #6E7356, 0 2px 0 #6E7356, 0 -2px 0 #6E7356;
+    }
+    .timerTop span { opacity:.85; font-weight:900; margin:0 6px; }
+
+    .waveBanner {
+      position:fixed;
+      left:50%;
+      top:52px;
+      transform:translateX(-50%);
+      padding: 10px 16px;
+      background: rgba(110,115,86,.9);
+      border: 2px solid rgba(255,255,255,.25);
+      box-shadow: 0 0 0 2px rgba(0,0,0,.6) inset;
+      font-weight: 900;
+      letter-spacing: 1.6px;
+      z-index: 9;
+      display:none;
+      pointer-events:none;
+      text-shadow: none; 2px 2px 0 #000, -2px 2px 0 #000, 2px -2px 0 #000, -2px -2px 0 #000;
+    }
+    @keyframes shake {
+      0%{ transform:translateX(-50%) translateY(0); }
+      20%{ transform:translateX(-50%) translateY(-1px); }
+      40%{ transform:translateX(-50%) translateY(1px); }
+      60%{ transform:translateX(-50%) translateY(-2px); }
+      80%{ transform:translateX(-50%) translateY(2px); }
+      100%{ transform:translateX(-50%) translateY(0); }
+    }
+    .waveBanner.scary{ animation: shake .12s linear infinite; }
+
+    .topRightBtns{
+      position:fixed; right:12px; top:12px; display:flex; gap:8px; z-index:9;
+    }
+    .btn{
+      appearance:none; border:none; cursor:pointer;
+      background: rgba(110,115,86,.85);;
+      border: 2px solid #6E7356;
+      color:#1a1a1a; padding:8px 10px;
+      font-weight:900; font-size:12px;
+      text-shadow: none; 2px 0 0 #6E7356, -2px 0 0 #6E7356, 0 2px 0 #6E7356, 0 -2px 0 #6E7356;
+    }
+    .btn:hover{ background: rgba(255,255,255,.08); }
+    .btn:disabled{ opacity:.5; cursor:not-allowed; }
+
+    /* VS-like loadout (top-left) */
+    #loadoutUI{
+      position:fixed;
+      left:10px;
+      top:10px;
+      z-index: 8;
+      pointer-events:none;
+      display:flex;
+      flex-direction:column;
+      gap:6px;
+      align-items:flex-start;
+    }
+    .slotRow{
+      display:flex;
+      gap:6px;
+      flex-wrap:wrap;
+      max-width: 300px;
+    }
+    .slot{
+      width:36px; height:46px;
+      position:relative;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:flex-start;
+      gap:2px;
+    }
+    .slotBox{
+      width:36px; height:36px;
+      border:2px solid rgba(255,255,255,.16);
+      background: rgba(0,0,0,.55);
+      display:grid; place-items:center;
+      overflow:hidden;
+    }
+    .slotBox.empty{
+      opacity:.35;
+      background: rgba(168,173,132,.5);
+    }
+    .slotBox img{
+      width:32px; height:32px;
+      image-rendering: pixelated;
+      display:block;
+    }
+    .lvlTxt{
+      font-size:10px;
+      font-weight:900;
+      opacity:.95;
+      text-shadow: none; 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000;
+      line-height:1;
+      height:10px;
+      white-space:nowrap;
+    }
+    .smallTitle{
+      font-size:11px;
+      font-weight:900;
+      opacity:.9;
+      background: rgba(110,115,86,.85);;
+      border:2px solid rgba(255,255,255,.18);
+      padding:6px 8px;
+      margin-bottom:2px;
+      text-shadow: none; 2px 0 0 #6E7356, -2px 0 0 #6E7356, 0 2px 0 #6E7356, 0 -2px 0 #6E7356;
+    }
+
+    /* HP+XP HUD (moved lower so it won't overlap passives) */
+    .hud-left {
+      position:fixed;
+      left:10px;
+      top: 260px;
+      width: min(320px, 92vw);
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+      pointer-events:none;
+      font-size:14px;
+      opacity:.95;
+      z-index: 6;
+    }
+    .panel {
+      background: #B5BA90;
+      border: 2px solid #6E7356;
+      padding:10px 12px;
+      text-shadow: none; 2px 0 0 #6E7356, -2px 0 0 #6E7356, 0 2px 0 #6E7356, 0 -2px 0 #6E7356;
+    }
+    .bar { width:100%; height:10px; background: rgba(255,255,255,.10); overflow:hidden; margin-top:6px; border: 2px solid rgba(255,255,255,.14);}
+    .bar > div { height:100%; width:0%; background: linear-gradient(90deg,#5E6B3C,#8A9A5B); }
+    #hpbar { background: linear-gradient(90deg,#6B1E2D,#A63A50); }
+
+    /* Modal (upgrades) */
+    .center-modal {
+      position:fixed; inset:0; display:none; align-items:center; justify-content:center;
+      background: #B5BA90;
+      backdrop-filter: blur(2px);
+      z-index: 20;
+    }
+    .modal {
+      width:min(980px, 94vw);
+      background: #B5BA90;
+      border: 2px solid #6E7356;
+      padding: 14px;
+      pointer-events:auto;
+      text-shadow: none; 2px 0 0 #6E7356, -2px 0 0 #6E7356, 0 2px 0 #6E7356, 0 -2px 0 #6E7356;
+    }
+    .modal h2 { margin:0 0 8px 0; font-size:18px; letter-spacing:1px;}
+    .choices { display:grid; grid-template-columns: repeat(3, 1fr); gap:10px; margin-top:10px;}
+    @media (max-width: 860px){ .choices{grid-template-columns:1fr;} }
+    .choice {
+      border: 2px solid rgba(255,255,255,.14);
+      background: rgba(168,173,132,.5);
+      padding: 14px;
+      min-height: 76px;
+      cursor:pointer;
+      user-select:none;
+      transition: transform .08s ease, background .08s ease, border-color .08s ease;
+      display:flex; gap:12px; align-items:center;
+    }
+    .choice:hover { transform: translateY(-2px); background: rgba(255,255,255,.10); border-color: rgba(255,255,255,.24); }
+
+    /* Bigger upgrade icon */
+    .icon{
+      width:64px !important;
+      height:64px !important;
+      border:2px solid rgba(255,255,255,.25);
+      background: rgba(0,0,0,.55);
+      flex: 0 0 auto;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      overflow:hidden;
+    }
+    .icon img{
+      width:56px !important;
+      height:56px !important;
+      image-rendering: pixelated;
+      object-fit: contain;
+      display:block;
+    }
+
+    .choice .name { font-weight:900; line-height:1.1; font-size:14px; }
+    .choice .desc { opacity:.92; font-size:12px; margin-top:6px; line-height:1.35; }
+    .footer-tip{opacity:.88; font-size:12px; margin-top:10px}
+
+    /* Start overlay */
+    #startOverlay{
+      position:fixed; inset:0;
+      display:flex; align-items:center; justify-content:center;
+      background: rgba(168,173,132,0.95);      z-index: 30;
+    }
+    .startCard{
+      width:min(760px, 94vw);
+      background: #A8AD84;
+  border: 2px solid #6E7356;;
+      border: 2px solid #6E7356;
+      padding: 16px;
+      text-shadow: none; 2px 0 0 #6E7356, -2px 0 0 #6E7356, 0 2px 0 #6E7356, 0 -2px 0 #6E7356;
+    }
+    .startCard h1{ margin:0 0 8px 0; font-size:22px; letter-spacing:1px; }
+    .startCard .sub{ opacity:.9; font-size:12px; line-height:1.35; }
+    .startRow{ display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; margin-top:12px; }
+
+    #guideModal {
+  display: none;
+  pointer-events: none;
+}
+#guideModal.active {
+  display: flex;
+  pointer-events: auto;
+}
+#guideModal {
+  display: none;
+  pointer-events: none;
+}
+
+#guideModal.active {
+  display: flex;
+  pointer-events: auto;
+}
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <div class="timerTop"><span>time</span><span id="timeTop">0:00</span><span>/</span><span>30:00</span></div>
+  <div class="waveBanner" id="waveBanner">10:00 wave!</div>
+
+  <div class="topRightBtns">
+    <button class="btn" id="pauseBtn">pause (p)</button>
+    <button class="btn" id="guideBtn">upgrades (e)</button>
+    <button class="btn" id="restartBtn">restart (r)</button>
+  </div>
+
+  <div id="loadoutUI">
+    <div class="smallTitle">weapons</div>
+    <div class="slotRow" id="weaponSlots"></div>
+    <div class="smallTitle">passives</div>
+    <div class="slotRow" id="passiveSlots"></div>
+  </div>
+
+  <div class="hud-left">
+    <div class="panel">
+      <div><b>hp</b>: <span id="hp">0</span>/<span id="hpn">0</span></div>
+      <div class="bar" title="hp"><div id="hpbar"></div></div>
+
+      <div style="margin-top:10px"><b>xp</b>: <span id="xp">0</span>/<span id="xpn">0</span></div>
+      <div class="bar" title="xp"><div id="xpbar"></div></div>
+    </div>
+  </div>
+
+  <div class="center-modal" id="modalWrap">
+    <div class="modal">
+      <h2 id="modalTitle">upgrade</h2>
+      <div class="small" id="modalSub">choose one.</div>
+      <div class="choices" id="choices"></div>
+      <div class="footer-tip" id="modalTip"></div>
+    </div>
+  </div>
+
+<!-- ✅ ВОТ СЮДА ВСТАВЛЯЕШЬ -->
+<div class="center-modal" id="guideModal">
+  <div class="modal">
+    <h2>weapon evolutions</h2>
+    <div id="guideContent"></div>
+    <div class="footer-tip">press button again to close</div>
+  </div>
+</div>
+<!-- ✅ ДО СЮДА -->
+
+  <div id="startOverlay">
+    <div class="startCard">
+      <h1>pulse survivors</h1>
+      <div class="sub">
+        survive 30:00 · weapons auto-fire · evolutions from chests<br>
+        put your 32x32 png in <b>assets/</b> and the game will use them automatically.
+      </div>
+      <div class="startRow">
+        <div class="sub">
+          <b>assets structure:</b><br>
+          assets/hero.png<br>
+          assets/weapons/*.png · assets/passives/*.png · assets/enemies/*.png · assets/ui/*.png
+        </div>
+        <button class="btn" id="startBtn">start</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+
+  function resize() {
+    const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+    canvas.width = Math.floor(innerWidth * dpr);
+    canvas.height = Math.floor(innerHeight * dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.imageSmoothingEnabled = false;
+  }
+  addEventListener('resize', resize);
+  resize();
+
+  const elHP = document.getElementById('hp');
+  const elHPN = document.getElementById('hpn');
+  const elHPBar = document.getElementById('hpbar');
+
+  const elXP = document.getElementById('xp');
+  const elXPN = document.getElementById('xpn');
+  const elXPBar = document.getElementById('xpbar');
+
+  const elTimeTop = document.getElementById('timeTop');
+
+  const pauseBtn = document.getElementById('pauseBtn');
+  const restartBtn = document.getElementById('restartBtn');
+  const waveBannerEl = document.getElementById('waveBanner');
+
+  const weaponSlotsEl = document.getElementById('weaponSlots');
+  const passiveSlotsEl = document.getElementById('passiveSlots');
+
+  const modalWrap = document.getElementById('modalWrap');
+  const choicesWrap = document.getElementById('choices');
+  const modalTitle = document.getElementById('modalTitle');
+  const modalSub = document.getElementById('modalSub');
+  const modalTip = document.getElementById('modalTip');
+
+  const startOverlay = document.getElementById('startOverlay');
+  const startBtn = document.getElementById('startBtn');
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const dist2 = (ax,ay,bx,by) => (ax-bx)**2 + (ay-by)**2;
+  const len = (x,y) => Math.hypot(x,y) || 1;
+  const rand = (a,b) => a + Math.random()*(b-a);
+  const pick = (arr) => arr[(Math.random()*arr.length)|0];
+
+  // Assets
+  const ASSET_BASE = "assets";
+  const ASSET_PATHS = {
+    hero: `${ASSET_BASE}/hero.png`,
+    weapons: {
+      wand:      `${ASSET_BASE}/weapons/wand.png`,
+      knife:     `${ASSET_BASE}/weapons/knife.png`,
+      axe:       `${ASSET_BASE}/weapons/axe.png`,
+      lightning: `${ASSET_BASE}/weapons/lightning.png`,
+      water:     `${ASSET_BASE}/weapons/water.png`,
+      garlic:    `${ASSET_BASE}/weapons/garlic.png`,
+      bible:     `${ASSET_BASE}/weapons/bible.png`,
+      fireball:  `${ASSET_BASE}/weapons/fireball.png`,
+      whip:      `${ASSET_BASE}/weapons/whip.png`,
+      bomb:      `${ASSET_BASE}/weapons/bomb.png`,
+    },
+    passives: {
+      tome:    `${ASSET_BASE}/passives/tome.png`,
+      bracer:  `${ASSET_BASE}/passives/bracer.png`,
+      candel:  `${ASSET_BASE}/passives/candel.png`,
+      boots:   `${ASSET_BASE}/passives/boots.png`,
+      heart:   `${ASSET_BASE}/passives/heart.png`,
+      magnet:  `${ASSET_BASE}/passives/magnet.png`,
+      spinach: `${ASSET_BASE}/passives/spinach.png`,
+    },
+    enemies: {
+      swarm:  `${ASSET_BASE}/enemies/swarm.png`,
+      runner: `${ASSET_BASE}/enemies/runner.png`,
+      tank:   `${ASSET_BASE}/enemies/tank.png`,
+      brute:  `${ASSET_BASE}/enemies/brute.png`,
+      shooter:`${ASSET_BASE}/enemies/shooter.png`,
+      elite:  `${ASSET_BASE}/enemies/elite.png`,
+      event:  `${ASSET_BASE}/enemies/event.png`,
+      stalker:`${ASSET_BASE}/enemies/stalker.png`,
+      reaper: `${ASSET_BASE}/enemies/reaper.png`,
+    },
+    ui: {
+      chest:  `${ASSET_BASE}/ui/chest.png`,
+      xp_orb: `${ASSET_BASE}/ui/xp_orb.png`,
+      bg:     `${ASSET_BASE}/ui/bg.png`,
+      bg_map: `${ASSET_BASE}/ui/bg_map.png`,
+    }
+  };
+
+  const IMG = new Map();
+  function loadImage(url) {
+    return new Promise((resolve) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = () => resolve(null);
+      im.src = url + "?v=" + Date.now();
+    });
+  }
+  async function preloadAssets() {
+    const entries = [];
+    entries.push(["hero", ASSET_PATHS.hero]);
+    for (const [k,v] of Object.entries(ASSET_PATHS.weapons)) entries.push([`w:${k}`, v]);
+    for (const [k,v] of Object.entries(ASSET_PATHS.passives)) entries.push([`p:${k}`, v]);
+    for (const [k,v] of Object.entries(ASSET_PATHS.enemies))  entries.push([`e:${k}`, v]);
+    for (const [k,v] of Object.entries(ASSET_PATHS.ui))       entries.push([`ui:${k}`, v]);
+
+    const loaded = await Promise.all(entries.map(async ([key,url]) => [key, await loadImage(url)]));
+    for (const [key,im] of loaded) IMG.set(key, im);
+  }
+  const weaponImg  = (key) => IMG.get(`w:${key}`) || null;
+  const passiveImg = (key) => IMG.get(`p:${key}`) || null;
+  const enemyImg   = (key) => IMG.get(`e:${key}`) || null;
+  const uiImg      = (key) => IMG.get(`ui:${key}`) || null;
+  const heroImg    = () => IMG.get("hero") || null;
+
+  let assetsReady = false;
+
+  // World/camera
+  const WORLD = { w: 4400, h: 2800 };
+  const camera = { x: 0, y: 0 };
+
+  // Player
+  const player = {
+    x: WORLD.w/2, y: WORLD.h/2,
+    r: 12,
+    hp: 110, hpMax: 110,
+    speed: 185,
+    regen: 0,
+    pickup: 86,
+    armor: 0,
+    lifesteal: 0,
+    lvl: 1,
+    xp: 0,
+    xpNext: 25,
+    invuln: 0,
+    faceX: 1, faceY: 0,
+  };
+
+  // State
+  let projectiles = [];
+  let zones = [];
+  let orbitals = [];
+  let enemies = [];
+  let orbs = [];
+  let chests = [];
+  let enemyShots = [];
+  let fx = [];
+
+  const RUN_DURATION = 30 * 60;
+  let elapsed = 0;
+  let gameOver = false;
+  let victory = false;
+
+  // Input/pause
+  const keys = new Set();
+  let paused = false;
+  let pausedForChoice = false;
+  let gameStarted = false;
+
+  // Banner
+  let bannerT = 0;
+  function showBanner(text, seconds=1.8) {
+    waveBannerEl.textContent = text;
+    waveBannerEl.style.display = "block";
+    waveBannerEl.classList.add("scary");
+    bannerT = seconds;
+  }
+
+  // Input
+  addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    if (["arrowup","arrowdown","arrowleft","arrowright","w","a","s","d"].includes(k)) {
+      keys.add(k);
+      e.preventDefault();
+    }
+    if (k === 'p') togglePause();
+
+    if (k === 'e') toggleGuide();
+
+    if (k === 'r' && (gameOver || victory)) location.reload();
+  });
+  addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+
+  function togglePause() {
+    if (!gameStarted) return;
+    if (pausedForChoice) return;
+    paused = !paused;
+    pauseBtn.textContent = paused ? "resume (p)" : "pause (p)";
+    if (paused) showBanner("paused", 0.9);
+  }
+  pauseBtn.onclick = togglePause;
+  restartBtn.onclick = () => location.reload();
+
+
+  // Start
+  async function startGame() {
+    startBtn.disabled = true;
+    startBtn.textContent = "loading...";
+    try {
+      if (!assetsReady) {
+        await preloadAssets();
+        assetsReady = true;
+      }
+    } catch {}
+    startOverlay.style.display = "none";
+    startBtn.textContent = "start";
+    startBtn.disabled = false;
+    gameStarted = true;
+    showBanner("go!", 1.2);
+    renderLoadout();
+    updateHudBars();
+  }
+  startBtn.onclick = startGame;
+
+  // Weapons/passives + slots
+  const weapons = {
+    wand:      { level: 1, max: 8, evolved: false, extraShots: 0 }, // start
+    garlic:    { level: 0, max: 8, evolved: false },
+    axe:       { level: 0, max: 8, evolved: false },
+    lightning: { level: 0, max: 8, evolved: false },
+    water:     { level: 0, max: 8, evolved: false },
+    knife:     { level: 0, max: 8, evolved: false },
+    bible:     { level: 0, max: 8, evolved: false },
+    fireball:  { level: 0, max: 8, evolved: false },
+    whip:      { level: 0, max: 8, evolved: false },
+    bomb:      { level: 0, max: 8, evolved: false },
+  };
+
+  const passives = {
+    tome:    { level: 0, max: 5 },
+    bracer:  { level: 0, max: 5 },
+    candel:  { level: 0, max: 5 },
+    boots:   { level: 0, max: 5 },
+    heart:   { level: 0, max: 5 },
+    magnet:  { level: 0, max: 5 },
+    spinach: { level: 0, max: 5 },
+  };
+
+  const MAX_WEAPON_SLOTS = 6;
+  const MAX_PASSIVE_SLOTS = 6;
+
+  function ownedWeaponKeys() { return Object.keys(weapons).filter(k => weapons[k].level > 0); }
+  function ownedPassiveKeys() { return Object.keys(passives).filter(k => passives[k].level > 0); }
+  function weaponSlotsFree() { return MAX_WEAPON_SLOTS - ownedWeaponKeys().length; }
+  function passiveSlotsFree() { return MAX_PASSIVE_SLOTS - ownedPassiveKeys().length; }
+  function canTakeNewWeapon() { return weaponSlotsFree() > 0; }
+  function canTakeNewPassive() { return passiveSlotsFree() > 0; }
+
+  function renderSlotHTML(kind, key, levelText) {
+    if (!key) return `
+      <div class="slot">
+        <div class="slotBox empty"></div>
+        <div class="lvlTxt"></div>
+      </div>
+    `;
+    const src =
+      kind === "weapon" ? ASSET_PATHS.weapons[key]
+      : kind === "passive" ? ASSET_PATHS.passives[key]
+      : "";
+    const hasImg =
+      kind === "weapon" ? !!weaponImg(key)
+      : kind === "passive" ? !!passiveImg(key)
+      : false;
+
+    return `
+      <div class="slot">
+        <div class="slotBox">
+          ${hasImg ? `<img src="${src}" alt="">` : `<div style="width:32px;height:32px"></div>`}
+        </div>
+        <div class="lvlTxt">${levelText || ""}</div>
+      </div>
+    `;
+  }
+
+  function renderLoadout() {
+    const w = ownedWeaponKeys().slice(0, MAX_WEAPON_SLOTS);
+    const p = ownedPassiveKeys().slice(0, MAX_PASSIVE_SLOTS);
+
+    weaponSlotsEl.innerHTML = Array.from({length: MAX_WEAPON_SLOTS}).map((_,i) => {
+      const key = w[i];
+      if (!key) return renderSlotHTML("weapon", null, "");
+      const lvl = weapons[key].level;
+      const evo = weapons[key].evolved ? " evo" : "";
+      return renderSlotHTML("weapon", key, `lv${lvl}${evo}`);
+    }).join("");
+
+    passiveSlotsEl.innerHTML = Array.from({length: MAX_PASSIVE_SLOTS}).map((_,i) => {
+      const key = p[i];
+      if (!key) return renderSlotHTML("passive", null, "");
+      const lvl = passives[key].level;
+      return renderSlotHTML("passive", key, `lv${lvl}`);
+    }).join("");
+  }
+
+  // Passives multipliers
+  function dmgMult() { return 1 + passives.spinach.level * 0.10; }
+  function cdMult()  { return Math.max(0.55, 1 - passives.tome.level * 0.07); }
+  function projSpeedMult() { return 1 + passives.bracer.level * 0.08; }
+  function areaMult() { return 1 + passives.candel.level * 0.10; }
+
+  // Tables
+  const WT = {
+    wand: [
+      null,
+      { dmg:14, cd:0.52, shots:1, pierce:0, speed:440 },
+      { dmg:16, cd:0.50, shots:1, pierce:0, speed:450 },
+      { dmg:16, cd:0.48, shots:2, pierce:0, speed:460 },
+      { dmg:18, cd:0.46, shots:2, pierce:0, speed:470 },
+      { dmg:18, cd:0.44, shots:3, pierce:0, speed:480 },
+      { dmg:20, cd:0.42, shots:3, pierce:0, speed:490 },
+      { dmg:20, cd:0.40, shots:4, pierce:0, speed:500 },
+      { dmg:22, cd:0.38, shots:4, pierce:0, speed:520 },
+    ],
+    knife: [
+      null,
+      { dmg:16, cd:0.34, shots:1, pierce:0, speed:520 },
+      { dmg:18, cd:0.33, shots:1, pierce:0, speed:540 },
+      { dmg:18, cd:0.32, shots:2, pierce:0, speed:560 },
+      { dmg:20, cd:0.31, shots:2, pierce:0, speed:580 },
+      { dmg:20, cd:0.30, shots:2, pierce:1, speed:600 },
+      { dmg:22, cd:0.29, shots:3, pierce:1, speed:620 },
+      { dmg:22, cd:0.28, shots:3, pierce:1, speed:700 },
+      { dmg:24, cd:0.27, shots:4, pierce:1, speed:720 },
+    ],
+    axe: [
+      null,
+      { dmg:18, cd:1.55, count:1, speed:360 },
+      { dmg:20, cd:1.45, count:1, speed:380 },
+      { dmg:20, cd:1.35, count:2, speed:390 },
+      { dmg:22, cd:1.25, count:2, speed:410 },
+      { dmg:22, cd:1.15, count:3, speed:420 },
+      { dmg:24, cd:1.05, count:3, speed:440 },
+      { dmg:24, cd:0.95, count:4, speed:455 },
+      { dmg:26, cd:0.90, count:4, speed:470 },
+    ],
+    lightning: [
+      null,
+      { dmg:22, cd:2.40, strikes:1 },
+      { dmg:26, cd:2.25, strikes:1 },
+      { dmg:26, cd:2.10, strikes:2 },
+      { dmg:30, cd:1.95, strikes:2 },
+      { dmg:30, cd:1.80, strikes:3 },
+      { dmg:34, cd:1.65, strikes:3 },
+      { dmg:34, cd:1.55, strikes:4 },
+      { dmg:38, cd:1.45, strikes:4 },
+    ],
+    water: [
+      null,
+      { cd:2.20, radius:46, dur:3.0, tick:0.35, dps:14 },
+      { cd:2.05, radius:50, dur:3.2, tick:0.35, dps:16 },
+      { cd:1.95, radius:54, dur:3.4, tick:0.35, dps:16 },
+      { cd:1.85, radius:58, dur:3.6, tick:0.35, dps:18 },
+      { cd:1.75, radius:62, dur:3.8, tick:0.35, dps:18 },
+      { cd:1.65, radius:66, dur:4.0, tick:0.35, dps:20 },
+      { cd:1.55, radius:70, dur:4.2, tick:0.35, dps:20 },
+      { cd:1.45, radius:74, dur:4.4, tick:0.35, dps:22 },
+    ],
+    garlic: [
+      null,
+      { radius:54, tick:0.25, dps:10 },
+      { radius:62, tick:0.25, dps:12 },
+      { radius:70, tick:0.25, dps:14 },
+      { radius:78, tick:0.25, dps:16 },
+      { radius:86, tick:0.25, dps:18 },
+      { radius:94, tick:0.25, dps:20 },
+      { radius:102, tick:0.25, dps:22 },
+      { radius:110, tick:0.25, dps:24 },
+    ],
+    bible: [
+      null,
+      { dmg:22, tick:0.14, count:1, radius:54, on:1.9, off:1.6 },
+      { dmg:24, tick:0.14, count:1, radius:58, on:2.0, off:1.5 },
+      { dmg:24, tick:0.14, count:2, radius:60, on:2.1, off:1.4 },
+      { dmg:26, tick:0.14, count:2, radius:64, on:2.2, off:1.3 },
+      { dmg:26, tick:0.14, count:3, radius:66, on:2.3, off:1.2 },
+      { dmg:28, tick:0.14, count:3, radius:70, on:2.4, off:1.1 },
+      { dmg:28, tick:0.14, count:4, radius:72, on:2.5, off:1.0 },
+      { dmg:30, tick:0.14, count:4, radius:76, on:2.6, off:0.9 },
+    ],
+    fireball: [
+      null,
+      { dmg:20, cd:1.90, speed:360, radius:42, pierce:0 },
+      { dmg:24, cd:1.80, speed:370, radius:46, pierce:0 },
+      { dmg:24, cd:1.70, speed:380, radius:46, pierce:1 },
+      { dmg:28, cd:1.60, speed:390, radius:50, pierce:1 },
+      { dmg:28, cd:1.50, speed:400, radius:54, pierce:1 },
+      { dmg:32, cd:1.40, speed:410, radius:54, pierce:2 },
+      { dmg:32, cd:1.30, speed:420, radius:58, pierce:2 },
+      { dmg:36, cd:1.20, speed:440, radius:62, pierce:2 },
+    ],
+    whip: [
+      null,
+      { dmg:18, cd:1.55, reach:120, arc:0.95 },
+      { dmg:22, cd:1.48, reach:128, arc:0.95 },
+      { dmg:22, cd:1.40, reach:136, arc:1.00 },
+      { dmg:26, cd:1.33, reach:144, arc:1.00 },
+      { dmg:26, cd:1.26, reach:152, arc:1.05 },
+      { dmg:30, cd:1.19, reach:160, arc:1.05 },
+      { dmg:30, cd:1.12, reach:168, arc:1.10 },
+      { dmg:34, cd:1.05, reach:176, arc:1.10 },
+    ],
+    bomb: [
+      null,
+      { dmg:30, cd:2.30, speed:320, radius:62 },
+      { dmg:36, cd:2.15, speed:330, radius:66 },
+      { dmg:36, cd:2.00, speed:335, radius:70 },
+      { dmg:42, cd:1.90, speed:340, radius:74 },
+      { dmg:42, cd:1.80, speed:350, radius:78 },
+      { dmg:48, cd:1.70, speed:360, radius:82 },
+      { dmg:48, cd:1.60, speed:370, radius:86 },
+      { dmg:54, cd:1.50, speed:380, radius:92 },
+    ],
+  };
+
+  function wandStats() {
+    const lvl = weapons.wand.level; if (!lvl) return null;
+    const base = WT.wand[lvl];
+    const evo = weapons.wand.evolved;
+    const shots = base.shots + (weapons.wand.extraShots || 0) + (evo ? 1 : 0);
+    const dmg = base.dmg * dmgMult() * (evo ? 1.25 : 1);
+    const cd = Math.max(evo ? 0.13 : 0.16, base.cd * cdMult() * (evo ? 0.85 : 1));
+    const speed = base.speed * projSpeedMult() * (evo ? 1.15 : 1);
+    const pierce = base.pierce + (evo ? 2 : 0);
+    return { dmg, rate: cd, speed, shots: Math.min(shots, evo ? 7 : 6), pierce };
+  }
+  function knifeStats() {
+    const lvl = weapons.knife.level; if (!lvl) return null;
+    const base = WT.knife[lvl];
+    const evo = weapons.knife.evolved;
+    const dmg = base.dmg * dmgMult() * (evo ? 1.18 : 1);
+    const cd = Math.max(evo ? 0.08 : 0.13, base.cd * cdMult() * (evo ? 0.85 : 1));
+    const speed = base.speed * projSpeedMult() * (evo ? 1.10 : 1);
+    const shots = base.shots + (evo ? 1 : 0);
+    const pierce = base.pierce + (evo ? 3 : 0);
+    return { dmg, rate: cd, speed, shots: Math.min(shots, evo ? 6 : 4), pierce };
+  }
+  function axeStats() {
+    const lvl = weapons.axe.level; if (!lvl) return null;
+    const base = WT.axe[lvl];
+    const dmg = base.dmg * dmgMult();
+    const cd = Math.max(0.45, base.cd * cdMult());
+    const speed = base.speed * projSpeedMult();
+    const count = base.count;
+    return { dmg, rate: cd, speed, count };
+  }
+  function lightningStats() {
+    const lvl = weapons.lightning.level; if (!lvl) return null;
+    const base = WT.lightning[lvl];
+    const dmg = base.dmg * dmgMult();
+    const cd = Math.max(0.75, base.cd * cdMult());
+    return { dmg, rate: cd, strikes: base.strikes };
+  }
+  function waterStats() {
+    const lvl = weapons.water.level; if (!lvl) return null;
+    const base = WT.water[lvl];
+    const cd = Math.max(0.8, base.cd * cdMult());
+    const radius = base.radius * areaMult();
+    const duration = base.dur;
+    const tick = base.tick;
+    const dps = base.dps * dmgMult();
+    const perTick = dps * tick;
+    return { rate: cd, radius, duration, tick, perTick, dps };
+  }
+  function garlicStats() {
+    const lvl = weapons.garlic.level; if (!lvl) return null;
+    const base = WT.garlic[lvl];
+    const radius = base.radius * areaMult();
+    const tick = base.tick;
+    const dps = base.dps * dmgMult();
+    const perTick = dps * tick;
+    return { radius, tick, perTick, dps };
+  }
+  function bibleStats() {
+    const lvl = weapons.bible.level; if (!lvl) return null;
+    const base = WT.bible[lvl];
+    const evo = weapons.bible.evolved;
+    const dmg = base.dmg * dmgMult() * (evo ? 1.20 : 1);
+    const tick = base.tick;
+    const count = base.count + (evo ? 1 : 0);
+    const radius = base.radius * areaMult() * (evo ? 1.10 : 1);
+    const onTime = base.on + (lvl>=6 ? 0.2 : 0);
+    const offTime = evo ? 0.35 : Math.max(0.6, base.off);
+    return { dmg, tick, count: Math.min(count, 6), radius, onTime, offTime, evo };
+  }
+  function fireballStats() {
+    const lvl = weapons.fireball.level; if (!lvl) return null;
+    const base = WT.fireball[lvl];
+    const evo = weapons.fireball.evolved;
+    const dmg = base.dmg * dmgMult() * (evo ? 1.25 : 1);
+    const cd = Math.max(0.65, base.cd * cdMult() * (evo ? 0.88 : 1));
+    const speed = base.speed * projSpeedMult() * (evo ? 1.10 : 1);
+    const radius = base.radius * areaMult() * (evo ? 1.20 : 1);
+    const pierce = base.pierce + (evo ? 2 : 0);
+    return { dmg, rate: cd, speed, radius, pierce, evo };
+  }
+  function whipStats() {
+    const lvl = weapons.whip.level; if (!lvl) return null;
+    const base = WT.whip[lvl];
+    const evo = weapons.whip.evolved;
+    const dmg = base.dmg * dmgMult() * (evo ? 1.15 : 1);
+    const cd = Math.max(0.55, base.cd * cdMult() * (evo ? 0.90 : 1));
+    const reach = base.reach * areaMult();
+    const arc = base.arc;
+    return { dmg, rate: cd, reach, arc, evo };
+  }
+  function bombStats() {
+    const lvl = weapons.bomb.level; if (!lvl) return null;
+    const base = WT.bomb[lvl];
+    const evo = weapons.bomb.evolved;
+    const dmg = base.dmg * dmgMult() * (evo ? 1.30 : 1);
+    const cd = Math.max(0.85, base.cd * cdMult() * (evo ? 0.90 : 1));
+    const radius = base.radius * areaMult() * (evo ? 1.30 : 1);
+    const speed = base.speed;
+    return { dmg, rate: cd, radius, speed, evo };
+  }
+
+  let wandCd=0, axeCd=0, lightningCd=0, waterCd=0, garlicTickCd=0;
+  let knifeCd=0, biblePhaseT=0.01, bibleOn=false;
+  let fireballCd=0, whipCd=0, bombCd=0;
+
+  function resetCooldownForWeapon(key){
+    if (key === "wand") wandCd = 0;
+    if (key === "garlic") garlicTickCd = 0;
+    if (key === "axe") axeCd = 0;
+    if (key === "lightning") lightningCd = 0;
+    if (key === "water") waterCd = 0;
+    if (key === "knife") knifeCd = 0;
+    if (key === "bible") biblePhaseT = 0.01;
+    if (key === "fireball") fireballCd = 0;
+    if (key === "whip") whipCd = 0;
+    if (key === "bomb") bombCd = 0;
+  }
+
+  // Evolutions
+  const Evolutions = {
+    wand_evo: {
+      name: "evolve → holy wand", icon: "wand",
+      desc: "wand (max) + tome (max).",
+      can: () => !weapons.wand.evolved && weapons.wand.level >= weapons.wand.max && passives.tome.level >= passives.tome.max,
+      apply: () => { weapons.wand.evolved = true; weapons.wand.extraShots = Math.max(weapons.wand.extraShots, 1); showBanner("evolved: holy wand!", 2.0); resetCooldownForWeapon("wand"); renderLoadout(); }
+    },
+    knife_evo: {
+      name: "evolve → thousand knives", icon: "knife",
+      desc: "knife (max) + bracer (max).",
+      can: () => !weapons.knife.evolved && weapons.knife.level >= weapons.knife.max && passives.bracer.level >= passives.bracer.max,
+      apply: () => { weapons.knife.evolved = true; showBanner("evolved: thousand knives!", 2.0); resetCooldownForWeapon("knife"); renderLoadout(); }
+    },
+    bible_evo: {
+      name: "evolve → unholy orbit", icon: "bible",
+      desc: "bible (max) + candelabra (max).",
+      can: () => !weapons.bible.evolved && weapons.bible.level >= weapons.bible.max && passives.candel.level >= passives.candel.max,
+      apply: () => { weapons.bible.evolved = true; showBanner("evolved: unholy orbit!", 2.0); resetCooldownForWeapon("bible"); renderLoadout(); }
+    },
+    fireball_evo: {
+      name: "evolve → hellfire", icon: "fireball",
+      desc: "fireball (max) + spinach (max).",
+      can: () => !weapons.fireball.evolved && weapons.fireball.level >= weapons.fireball.max && passives.spinach.level >= passives.spinach.max,
+      apply: () => { weapons.fireball.evolved = true; showBanner("evolved: hellfire!", 2.0); resetCooldownForWeapon("fireball"); renderLoadout(); }
+    },
+    whip_evo: {
+      name: "evolve → bloody whip", icon: "whip",
+      desc: "whip (max) + heart (max). lifesteal.",
+      can: () => !weapons.whip.evolved && weapons.whip.level >= weapons.whip.max && passives.heart.level >= passives.heart.max,
+      apply: () => { weapons.whip.evolved = true; player.lifesteal = Math.max(player.lifesteal, 0.06); showBanner("evolved: bloody whip!", 2.0); resetCooldownForWeapon("whip"); renderLoadout(); }
+    },
+    bomb_evo: {
+      name: "evolve → big bomb", icon: "bomb",
+      desc: "bombs (max) + candel (max).",
+      can: () => !weapons.bomb.evolved && weapons.bomb.level >= weapons.bomb.max && passives.candel.level >= passives.candel.max,
+      apply: () => { weapons.bomb.evolved = true; showBanner("evolved: big bomb!", 2.0); resetCooldownForWeapon("bomb"); renderLoadout(); }
+    },
+  };
+  const evoIds = Object.keys(Evolutions);
+
+  // Upgrades
+  const U = {
+    wand_up:  { name:"magic wand +1", icon:"wand", desc:"upgrade wand.", kind:"weapon_up",
+      can:()=>weapons.wand.level>0 && !weapons.wand.evolved && weapons.wand.level<weapons.wand.max,
+      apply:()=>{weapons.wand.level++; resetCooldownForWeapon("wand"); renderLoadout();} },
+
+    garlic_get:{ name:"garlic aura", icon:"garlic", desc:"damage aura around you.", kind:"weapon_get",
+      can:()=>weapons.garlic.level===0 && canTakeNewWeapon(), apply:()=>{weapons.garlic.level=1; showBanner("weapon acquired!", 1.2); resetCooldownForWeapon("garlic"); renderLoadout();} },
+    garlic_up: { name:"garlic aura +1", icon:"garlic", desc:"upgrade garlic.", kind:"weapon_up",
+      can:()=>weapons.garlic.level>0 && weapons.garlic.level<weapons.garlic.max, apply:()=>{weapons.garlic.level++; resetCooldownForWeapon("garlic"); renderLoadout();} },
+
+    axe_get:   { name:"axe", icon:"axe", desc:"arcing axes.", kind:"weapon_get",
+      can:()=>weapons.axe.level===0 && canTakeNewWeapon(), apply:()=>{weapons.axe.level=1; showBanner("weapon acquired!", 1.2); resetCooldownForWeapon("axe"); renderLoadout();} },
+    axe_up:    { name:"axe +1", icon:"axe", desc:"upgrade axe.", kind:"weapon_up",
+      can:()=>weapons.axe.level>0 && weapons.axe.level<weapons.axe.max, apply:()=>{weapons.axe.level++; resetCooldownForWeapon("axe"); renderLoadout();} },
+
+    lightning_get:{ name:"lightning ring", icon:"lightning", desc:"strikes enemies.", kind:"weapon_get",
+      can:()=>weapons.lightning.level===0 && canTakeNewWeapon(), apply:()=>{weapons.lightning.level=1; showBanner("weapon acquired!", 1.2); resetCooldownForWeapon("lightning"); renderLoadout();} },
+    lightning_up: { name:"lightning ring +1", icon:"lightning", desc:"upgrade lightning.", kind:"weapon_up",
+      can:()=>weapons.lightning.level>0 && weapons.lightning.level<weapons.lightning.max, apply:()=>{weapons.lightning.level++; resetCooldownForWeapon("lightning"); renderLoadout();} },
+
+    water_get:{ name:"holy water", icon:"water", desc:"throw bottle → puddle.", kind:"weapon_get",
+      can:()=>weapons.water.level===0 && canTakeNewWeapon(), apply:()=>{weapons.water.level=1; showBanner("weapon acquired!", 1.2); resetCooldownForWeapon("water"); renderLoadout();} },
+    water_up: { name:"holy water +1", icon:"water", desc:"upgrade water.", kind:"weapon_up",
+      can:()=>weapons.water.level>0 && weapons.water.level<weapons.water.max, apply:()=>{weapons.water.level++; resetCooldownForWeapon("water"); renderLoadout();} },
+
+    knife_get:{ name:"knife", icon:"knife", desc:"forward knives.", kind:"weapon_get",
+      can:()=>weapons.knife.level===0 && canTakeNewWeapon(), apply:()=>{weapons.knife.level=1; showBanner("weapon acquired!", 1.2); resetCooldownForWeapon("knife"); renderLoadout();} },
+    knife_up: { name:"knife +1", icon:"knife", desc:"upgrade knife.", kind:"weapon_up",
+      can:()=>weapons.knife.level>0 && !weapons.knife.evolved && weapons.knife.level<weapons.knife.max, apply:()=>{weapons.knife.level++; resetCooldownForWeapon("knife"); renderLoadout();} },
+
+    bible_get:{ name:"bible orbit", icon:"bible", desc:"orbiting books.", kind:"weapon_get",
+      can:()=>weapons.bible.level===0 && canTakeNewWeapon(), apply:()=>{weapons.bible.level=1; showBanner("weapon acquired!", 1.2); resetCooldownForWeapon("bible"); renderLoadout();} },
+    bible_up: { name:"bible orbit +1", icon:"bible", desc:"upgrade bible.", kind:"weapon_up",
+      can:()=>weapons.bible.level>0 && !weapons.bible.evolved && weapons.bible.level<weapons.bible.max, apply:()=>{weapons.bible.level++; resetCooldownForWeapon("bible"); renderLoadout();} },
+
+    fireball_get:{ name:"fireball", icon:"fireball", desc:"comet with explosion.", kind:"weapon_get",
+      can:()=>weapons.fireball.level===0 && canTakeNewWeapon(), apply:()=>{weapons.fireball.level=1; showBanner("weapon acquired!", 1.2); resetCooldownForWeapon("fireball"); renderLoadout();} },
+    fireball_up: { name:"fireball +1", icon:"fireball", desc:"upgrade fireball.", kind:"weapon_up",
+      can:()=>weapons.fireball.level>0 && !weapons.fireball.evolved && weapons.fireball.level<weapons.fireball.max, apply:()=>{weapons.fireball.level++; resetCooldownForWeapon("fireball"); renderLoadout();} },
+
+    whip_get:{ name:"whip", icon:"whip", desc:"front arc hit.", kind:"weapon_get",
+      can:()=>weapons.whip.level===0 && canTakeNewWeapon(), apply:()=>{weapons.whip.level=1; showBanner("weapon acquired!", 1.2); resetCooldownForWeapon("whip"); renderLoadout();} },
+    whip_up: { name:"whip +1", icon:"whip", desc:"upgrade whip.", kind:"weapon_up",
+      can:()=>weapons.whip.level>0 && !weapons.whip.evolved && weapons.whip.level<weapons.whip.max, apply:()=>{weapons.whip.level++; resetCooldownForWeapon("whip"); renderLoadout();} },
+
+    bomb_get:{ name:"bombs", icon:"bomb", desc:"aoe explosions.", kind:"weapon_get",
+      can:()=>weapons.bomb.level===0 && canTakeNewWeapon(), apply:()=>{weapons.bomb.level=1; showBanner("weapon acquired!", 1.2); resetCooldownForWeapon("bomb"); renderLoadout();} },
+    bomb_up: { name:"bombs +1", icon:"bomb", desc:"upgrade bombs.", kind:"weapon_up",
+      can:()=>weapons.bomb.level>0 && !weapons.bomb.evolved && weapons.bomb.level<weapons.bomb.max, apply:()=>{weapons.bomb.level++; resetCooldownForWeapon("bomb"); renderLoadout();} },
+
+    // passives
+    tome_up:   { name:"tome +1", icon:"tome", desc:"cooldown reduction.", kind:"passive",
+      can:()=>passives.tome.level < passives.tome.max && (passives.tome.level>0 || canTakeNewPassive()),
+      apply:()=>{passives.tome.level++; renderLoadout();} },
+    bracer_up: { name:"bracer +1", icon:"bracer", desc:"projectile speed.", kind:"passive",
+      can:()=>passives.bracer.level < passives.bracer.max && (passives.bracer.level>0 || canTakeNewPassive()),
+      apply:()=>{passives.bracer.level++; renderLoadout();} },
+    candel_up: { name:"candelabra +1", icon:"candel", desc:"area/size.", kind:"passive",
+      can:()=>passives.candel.level < passives.candel.max && (passives.candel.level>0 || canTakeNewPassive()),
+      apply:()=>{passives.candel.level++; renderLoadout();} },
+    boots_up:  { name:"boots +1", icon:"boots", desc:"move speed +8%.", kind:"passive",
+      can:()=>passives.boots.level < passives.boots.max && (passives.boots.level>0 || canTakeNewPassive()),
+      apply:()=>{passives.boots.level++; player.speed*=1.08; renderLoadout();} },
+    heart_up:  { name:"heart +1", icon:"heart", desc:"max hp +12.", kind:"passive",
+      can:()=>passives.heart.level < passives.heart.max && (passives.heart.level>0 || canTakeNewPassive()),
+      apply:()=>{passives.heart.level++; player.hpMax+=12; player.hp+=12; renderLoadout();} },
+    magnet_up: { name:"magnet +1", icon:"magnet", desc:"pickup +12%.", kind:"passive",
+      can:()=>passives.magnet.level < passives.magnet.max && (passives.magnet.level>0 || canTakeNewPassive()),
+      apply:()=>{passives.magnet.level++; player.pickup*=1.12; renderLoadout();} },
+    spinach_up:{ name:"spinach +1", icon:"spinach", desc:"damage +10%.", kind:"passive",
+      can:()=>passives.spinach.level < passives.spinach.max && (passives.spinach.level>0 || canTakeNewPassive()),
+      apply:()=>{passives.spinach.level++; renderLoadout();} },
+
+    regen_up:  { name:"regen +0.3", icon:"heart", desc:"hp regeneration.", kind:"stat",
+      can:()=>player.regen<2.1, apply:()=>{player.regen=Math.min(2.1, player.regen+0.3);} },
+  };
+  const upgradeIds = Object.keys(U);
+
+  function enrichUpgradeOption(opt) {
+    if (!opt || !opt.id) return opt;
+
+    if (Evolutions[opt.id]) {
+      opt.imgSrc = ASSET_PATHS.weapons[Evolutions[opt.id].icon] || "";
+      return opt;
+    }
+
+    if (opt.id.endsWith("_get") || opt.id.endsWith("_up")) {
+      const key = opt.id.replace("_get","").replace("_up","");
+      if (weapons[key]) opt.imgSrc = ASSET_PATHS.weapons[key] || "";
+    }
+
+    if (opt.id.endsWith("_up") && U[opt.id]?.kind === "passive") {
+      const pKey = U[opt.id].icon;
+      opt.imgSrc = ASSET_PATHS.passives[pKey] || "";
+    }
+
+    return opt;
+  }
+
+  function rollUpgrades(n, context) {
+    let candidates = upgradeIds.filter(id => U[id].can());
+    const weaponSlotsFull = weaponSlotsFree() <= 0;
+    const passiveSlotsFull = passiveSlotsFree() <= 0;
+
+    if (weaponSlotsFull) candidates = candidates.filter(id => !(U[id].kind === "weapon_get"));
+    if (passiveSlotsFull) {
+      candidates = candidates.filter(id => {
+        if (U[id].kind !== "passive") return true;
+        const pKey = U[id].icon;
+        return passives[pKey] && passives[pKey].level > 0;
+      });
+    }
+
+    let opts = [];
+    let tries = 0;
+    while (opts.length < n && tries < 300) {
+      tries++;
+      const id = candidates.length ? pick(candidates) : null;
+      if (!id) break;
+      if (!opts.some(o => o.id === id)) opts.push({ id, name: U[id].name, desc: U[id].desc, icon: U[id].icon || "heart" });
+    }
+
+    if (context === "chest") {
+      const availableEvos = evoIds.filter(id => Evolutions[id].can());
+      if (availableEvos.length) {
+        const evo = pick(availableEvos);
+        opts[0] = { id: evo, name: Evolutions[evo].name, desc: Evolutions[evo].desc, icon: Evolutions[evo].icon };
+      }
+    }
+
+    while (opts.length < n) opts.push({ id: "regen_up", name: U.regen_up.name, desc: U.regen_up.desc, icon: U.regen_up.icon });
+    return opts.map(enrichUpgradeOption);
+  }
+
+  function applyUpgrade(id) {
+    if (Evolutions[id]) { Evolutions[id].apply(); return; }
+    if (!U[id]) return;
+    U[id].apply();
+    if (id.endsWith("_up")) {
+      const key = id.replace("_up","").replace("_get","");
+      if (weapons[key]) resetCooldownForWeapon(key);
+    }
+  }
+
+  let pendingChestPicks = 0;
+  let lastChoiceContext = "level";
+
+  function openChoices(options, context) {
+    pausedForChoice = true;
+    lastChoiceContext = context;
+    modalWrap.style.display = 'flex';
+    choicesWrap.innerHTML = '';
+    modalTitle.textContent = context === "chest" ? "chest!" : "level up!";
+    modalSub.textContent = context === "chest"
+      ? `choose. remaining picks: ${pendingChestPicks}`
+      : "choose one.";
+    modalTip.textContent = context === "chest"
+      ? "evolutions appear only from chests."
+      : "game paused.";
+
+    options.forEach(opt => {
+      const div = document.createElement('div');
+      div.className = 'choice';
+
+      let imgOK = false;
+      let imgSrc = opt.imgSrc || "";
+      if (Evolutions[opt.id]) {
+        imgOK = !!weaponImg(Evolutions[opt.id].icon);
+      } else if (opt.id.endsWith("_get") || opt.id.endsWith("_up")) {
+        const wkey = opt.id.replace("_get","").replace("_up","");
+        imgOK = !!weaponImg(wkey);
+      } else if (opt.id.endsWith("_up") && U[opt.id]?.kind === "passive") {
+        imgOK = !!passiveImg(U[opt.id].icon);
+      }
+
+      div.innerHTML = `
+        <div class="icon">${imgOK ? `<img alt="" src="${imgSrc}">` : ``}</div>
+        <div style="min-width:0">
+          <div class="name">${opt.name}</div>
+          <div class="desc">${opt.desc}</div>
+        </div>
+      `;
+      div.onclick = () => { applyUpgrade(opt.id); closeOrContinueChoices(); };
+      choicesWrap.appendChild(div);
+    });
+  }
+
+  function closeOrContinueChoices() {
+    renderLoadout();
+    if (lastChoiceContext === "chest" && pendingChestPicks > 0) {
+      pendingChestPicks--;
+      openChoices(rollUpgrades(3, "chest"), "chest");
+      return;
+    }
+    pausedForChoice = false;
+    modalWrap.style.display = 'none';
+  }
+
+  // Enemies / waves
+  const EnemyTypes = {
+    swarm:  { r: 10, hp: 18,  speed: 95,  dmg: 8,  color: "#3F3EFD" },
+    runner: { r: 11, hp: 22,  speed: 140, dmg: 10, color: "#0396FE" },
+    tank:   { r: 15, hp: 62,  speed: 65,  dmg: 14, color: "#8708F9" },
+    brute:  { r: 18, hp: 95,  speed: 78,  dmg: 18, color: "#D313E1" },
+    shooter:{ r: 12, hp: 35,  speed: 80,  dmg: 12, color: "#F00C74", ranged: true },
+    elite:  { r: 20, hp: 260, speed: 70,  dmg: 22, color: "#F00C74", elite: true },
+    event:  { r: 13, hp: 40,  speed: 155, dmg: 12, color: "#ffffff" },
+
+    stalker:{ r: 14, hp: 75,  speed: 180, dmg: 18, color: "#ffffff" },
+    reaper: { r: 26, hp: 1200, speed: 150, dmg: 34, color: "#ffffff", elite: true },
+  };
+
+  function availableEnemyPool(seconds) {
+    const m = seconds/60;
+    const pool = ["swarm","runner"];
+    if (m >= 4) pool.push("tank");
+    if (m >= 9) pool.push("brute");
+    if (m >= 12) pool.push("shooter");
+    if (m >= 25) pool.push("stalker");
+    return pool;
+  }
+
+  const waveMoments = [10,15,20,25];
+  const eliteMoments = [5,10,15,20,25];
+  const triggeredWave = new Set();
+  const spawnedElitesAt = new Set();
+  let waveEventUntil = 0;
+
+  function waveParams(seconds) {
+    const m = seconds/60;
+
+    let spawnPerSec = 1.25 + m * 0.26;
+    let hpMult      = 1.0  + m * 0.075;
+    let speedMult   = 1.0  + m * 0.028;
+
+    let inEvent = false;
+
+    for (const em of waveMoments) {
+      const center = em*60;
+      if (Math.abs(seconds - center) < 18) {
+        spawnPerSec *= 2.2;
+        hpMult *= 1.25;
+        speedMult *= 1.10;
+        inEvent = true;
+      }
+      if (seconds >= center && !triggeredWave.has(em)) {
+        triggeredWave.add(em);
+        showBanner(`${String(em).padStart(2,'0')}:00 WAVE!`, 2.0);
+        waveEventUntil = seconds + 15;
+      }
+    }
+
+    if (seconds >= 25*60) {
+      const t = (seconds - 25*60) / (5*60);
+      spawnPerSec *= (1.55 + 0.65*t);
+      hpMult      *= (1.45 + 0.85*t);
+      speedMult   *= (1.10 + 0.25*t);
+    }
+
+    if (seconds >= 29.5*60) {
+      spawnPerSec *= 3.2;
+      hpMult      *= 1.35;
+      speedMult   *= 1.15;
+    }
+
+    const waveEventActive = seconds <= waveEventUntil;
+    return { spawnPerSec, hpMult, speedMult, inEvent, waveEventActive };
+  }
+
+  let spawnAcc = 0;
+
+  function spawnEnemy(typeName, params) {
+    const T = EnemyTypes[typeName];
+    if (!T) return;
+
+    const angle = rand(0, Math.PI*2);
+    const radius = rand(420, 650);
+    const x = clamp(player.x + Math.cos(angle)*radius, 40, WORLD.w-40);
+    const y = clamp(player.y + Math.sin(angle)*radius, 40, WORLD.h-40);
+
+    const hp = T.hp * params.hpMult * rand(0.92, 1.10);
+    const speed = T.speed * params.speedMult * rand(0.95, 1.05);
+
+    enemies.push({
+      type: typeName,
+      x, y,
+      r: T.r,
+      hp, hpMax: hp,
+      speed,
+      dmg: T.dmg,
+      elite: !!T.elite,
+      ranged: !!T.ranged,
+      color: T.color,
+      knock: 0,
+      shootCd: rand(1.0, 2.2),
+
+      vx: 0,
+      vy: 0,
+      kite: false,
+    });
+  }
+
+  function resolveEnemyCollisionsSoftSpatial(enemies, cellSize = 42, maxStep = 1.1, softness = 0.45) {
+    if (enemies.length < 2) return;
+
+    const buckets = new Map();
+    const keyOf = (cx, cy) => `${cx},${cy}`;
+
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
+      const cx = Math.floor(e.x / cellSize);
+      const cy = Math.floor(e.y / cellSize);
+      const k = keyOf(cx, cy);
+      let arr = buckets.get(k);
+      if (!arr) { arr = []; buckets.set(k, arr); }
+      arr.push(i);
+    }
+
+    const checked = new Set();
+    const neigh = [-1, 0, 1];
+
+    for (const [k, idxs] of buckets.entries()) {
+      const [cxStr, cyStr] = k.split(",");
+      const cx = +cxStr, cy = +cyStr;
+
+      for (const dxC of neigh) for (const dyC of neigh) {
+        const nk = keyOf(cx + dxC, cy + dyC);
+        const other = buckets.get(nk);
+        if (!other) continue;
+
+        for (const i of idxs) {
+          for (const j of other) {
+            if (i >= j) continue;
+            const pairKey = i * 1000000 + j;
+            if (checked.has(pairKey)) continue;
+            checked.add(pairKey);
+
+            const a = enemies[i], b = enemies[j];
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const d = Math.hypot(dx, dy) || 0.0001;
+            const minD = a.r + b.r;
+
+            if (d >= minD) continue;
+
+            const overlap = (minD - d) * softness;
+            const nx = dx / d, ny = dy / d;
+
+            let push = overlap * 0.5;
+            push = Math.min(push, maxStep);
+
+            a.x -= nx * push; a.y -= ny * push;
+            b.x += nx * push; b.y += ny * push;
+          }
+        }
+      }
+    }
+  }
+
+  // Drops
+  function spawnOrb(x,y, amount=5) { orbs.push({ x, y, r: 5, xp: amount, vx: rand(-25,25), vy: rand(-25,25) }); }
+  function spawnChest(x,y) { chests.push({ x, y, r: 11, bob: rand(0,Math.PI*2) }); }
+
+  function openChest() {
+    pendingChestPicks = 3;
+    pendingChestPicks--;
+    openChoices(rollUpgrades(3, "chest"), "chest");
+  }
+
+  function gainXP(amount) {
+    player.xp += amount;
+    while (player.xp >= player.xpNext) {
+      player.xp -= player.xpNext;
+      player.lvl++;
+      player.xpNext = Math.floor(25 + player.lvl*10 + Math.pow(player.lvl, 1.25));
+      openChoices(rollUpgrades(3, "level"), "level");
+    }
+  }
+
+  function nearestEnemy() {
+    if (!enemies.length) return null;
+    let best = null, bestD = Infinity;
+    for (const e of enemies) {
+      const d = dist2(player.x, player.y, e.x, e.y);
+      if (d < bestD) { bestD = d; best = e; }
+    }
+    return best;
+  }
+
+  // FX
+  function spawnLightningBolt(tx, ty) {
+    const sx0 = tx + rand(-30, 30);
+    const sy0 = ty - rand(160, 260);
+    const pts = [{x:sx0,y:sy0}];
+    const segments = 7;
+    for (let i=1;i<=segments;i++){
+      const t = i/segments;
+      pts.push({ x: sx0 + (tx - sx0)*t + rand(-22,22), y: sy0 + (ty - sy0)*t + rand(-18,18) });
+    }
+    pts[pts.length-1] = {x:tx,y:ty};
+    fx.push({ kind:"bolt", pts, t: 0.14 });
+  }
+
+  function throwWaterTo(px, py, radius, duration, tick, perTick) {
+    const fL = len(player.faceX, player.faceY);
+    const hx = player.x + (player.faceX/fL) * 16;
+    const hy = player.y + (player.faceY/fL) * 10;
+
+    const dx = px - hx, dy = py - hy;
+    const dist = Math.hypot(dx,dy);
+    const time = clamp(dist / 520, 0.28, 0.75);
+
+    fx.push({ kind:"waterBottle", x0:hx, y0:hy, x1:px, y1:py, t:0, dur:time, trailAcc:0 });
+    fx.push({ kind:"waterSpawn", x:px, y:py, wait:time, radius, duration, tick, perTick });
+  }
+
+  // Weapons actions
+  function fireWand() {
+    const s = wandStats(); if (!s) return;
+    const best = nearestEnemy(); if (!best) return;
+    const dx = best.x - player.x, dy = best.y - player.y;
+    const L = len(dx,dy);
+    const baseA = Math.atan2(dy/L, dx/L);
+
+    for (let i=0; i<s.shots; i++) {
+      const a = baseA + (i - (s.shots-1)/2) * 0.10;
+      projectiles.push({
+        kind:"wand", x:player.x, y:player.y,
+        vx: Math.cos(a) * s.speed, vy: Math.sin(a) * s.speed,
+        r: 4, dmg: s.dmg, pierce: s.pierce, life: 1.7
+      });
+    }
+  }
+
+  function fireAxe() {
+    const s = axeStats(); if (!s) return;
+    const best = nearestEnemy(); if (!best) return;
+    const dx = best.x - player.x, dy = best.y - player.y;
+    const L = len(dx,dy);
+    const base = Math.atan2(dy/L, dx/L);
+    for (let i=0;i<s.count;i++){
+      const a = base + (i - (s.count-1)/2) * 0.22;
+      projectiles.push({
+        kind:"axe",
+        x: player.x, y: player.y,
+        vx: Math.cos(a) * s.speed,
+        vy: Math.sin(a) * s.speed - 120,
+        ax: 0, ay: 260,
+        r: 6, dmg: s.dmg, pierce: 3, life: 2.2,
+        spin: rand(0, Math.PI*2)
+      });
+    }
+  }
+
+  function lightningStrike() {
+    const s = lightningStats(); if (!s) return;
+    if (!enemies.length) return;
+    for (let i=0; i<s.strikes; i++) {
+      const e = enemies[(Math.random()*enemies.length)|0];
+      if (!e) continue;
+      e.hp -= s.dmg;
+      e.knock = 0.08;
+      spawnLightningBolt(e.x, e.y);
+      if (player.lifesteal) player.hp = Math.min(player.hpMax, player.hp + s.dmg * player.lifesteal * 0.12);
+    }
+  }
+
+  function spawnWater() {
+    const s = waterStats(); if (!s) return;
+    let mx = player.faceX, my = player.faceY;
+    if (!mx && !my) { const a = rand(0, Math.PI*2); mx=Math.cos(a); my=Math.sin(a); }
+    const L = len(mx,my);
+    const px = player.x + (mx/L) * 160;
+    const py = player.y + (my/L) * 160;
+    throwWaterTo(px, py, s.radius, s.duration, s.tick, s.perTick);
+  }
+
+  function fireKnife() {
+    const s = knifeStats(); if (!s) return;
+    let baseA = Math.atan2(player.faceY, player.faceX);
+    if (!isFinite(baseA)) baseA = 0;
+    for (let i=0;i<s.shots;i++){
+      const a = baseA + (i - (s.shots-1)/2) * 0.06;
+      projectiles.push({
+        kind:"knife", x:player.x, y:player.y,
+        vx: Math.cos(a) * s.speed, vy: Math.sin(a) * s.speed,
+        r: 3.6, dmg: s.dmg, pierce: s.pierce, life: 1.25
+      });
+    }
+  }
+
+  function updateBible(dt) {
+    const s = bibleStats(); if (!s) { orbitals.length=0; return; }
+
+    biblePhaseT -= dt;
+    if (biblePhaseT <= 0) {
+      if (!bibleOn) {
+        bibleOn = true;
+        biblePhaseT = s.onTime;
+        orbitals.length = 0;
+        for (let i=0; i<s.count; i++) orbitals.push({ a:(i/s.count)*Math.PI*2, r:s.radius, tickCd:0 });
+      } else {
+        bibleOn = false;
+        biblePhaseT = s.offTime;
+        orbitals.length = 0;
+      }
+    }
+    if (!bibleOn) return;
+
+    for (const b of orbitals) {
+      b.a += dt * (2.2 + weapons.bible.level*0.05);
+      b.r = s.radius;
+      b.tickCd -= dt;
+      if (b.tickCd <= 0) {
+        b.tickCd = s.tick;
+        const bx = player.x + Math.cos(b.a) * b.r;
+        const by = player.y + Math.sin(b.a) * b.r;
+        for (const e of enemies) {
+          const rr = e.r + 10;
+          if (dist2(bx,by,e.x,e.y) < rr*rr) {
+            e.hp -= s.dmg;
+            e.knock = 0.04;
+            if (player.lifesteal) player.hp = Math.min(player.hpMax, player.hp + s.dmg * player.lifesteal * 0.18);
+          }
+        }
+      }
+    }
+  }
+
+  function fireFireball() {
+    const s = fireballStats(); if (!s) return;
+    const best = nearestEnemy(); if (!best) return;
+    const dx = best.x - player.x, dy = best.y - player.y;
+    const L = len(dx,dy);
+    const ux = dx/L, uy = dy/L;
+
+    projectiles.push({
+      kind:"fireball",
+      x: player.x, y: player.y,
+      vx: ux * s.speed,
+      vy: uy * s.speed,
+      r: 6, dmg: s.dmg, pierce: s.pierce, life: 2.2,
+      explodeR: s.radius
+    });
+  }
+
+  function whipAttack() {
+    const s = whipStats(); if (!s) return;
+    const fL = len(player.faceX, player.faceY);
+    const ux = player.faceX/fL, uy = player.faceY/fL;
+    const baseA = Math.atan2(uy, ux);
+    zones.push({ kind:"whip", x:player.x, y:player.y, a:baseA, reach:s.reach, arc:s.arc, t: 0.10 });
+
+    for (const e of enemies) {
+      const dx = e.x - player.x, dy = e.y - player.y;
+      const d = Math.hypot(dx,dy);
+      if (d > s.reach + e.r) continue;
+      const ang = Math.atan2(dy,dx);
+      let da = Math.abs(((ang - baseA + Math.PI*3) % (Math.PI*2)) - Math.PI);
+      if (da <= s.arc) {
+        e.hp -= s.dmg;
+        e.knock = 0.10;
+        if (player.lifesteal) player.hp = Math.min(player.hpMax, player.hp + s.dmg * player.lifesteal);
+      }
+    }
+  }
+
+  function throwBomb() {
+    const s = bombStats(); if (!s) return;
+    const best = nearestEnemy();
+    let targetA = best ? Math.atan2(best.y-player.y, best.x-player.x) : Math.atan2(player.faceY, player.faceX);
+    if (!isFinite(targetA)) targetA = 0;
+
+    const vx = Math.cos(targetA) * s.speed;
+    const vy = Math.sin(targetA) * s.speed - 180;
+
+    projectiles.push({
+      kind:"bomb", x:player.x, y:player.y,
+      vx, vy, ax:0, ay:320,
+      r: 6, dmg: s.dmg, life: 2.3,
+      explodeR: s.radius
+    });
+  }
+
+  function enemyShoot(e) {
+    const dx = player.x - e.x, dy = player.y - e.y;
+    const L = len(dx,dy);
+    enemyShots.push({ x:e.x, y:e.y, vx:(dx/L)*260, vy:(dy/L)*260, r:4, dmg:10+(elapsed/60)*0.6, life:2.4 });
+  }
+
+  function updateHudBars() {
+    elHP.textContent = Math.floor(player.hp);
+    elHPN.textContent = player.hpMax;
+    elHPBar.style.width = `${Math.floor((player.hp / player.hpMax) * 100)}%`;
+
+    elXP.textContent = Math.floor(player.xp);
+    elXPN.textContent = player.xpNext;
+    elXPBar.style.width = `${Math.floor((player.xp / player.xpNext) * 100)}%`;
+  }
+
+  // Main loop step
+  function step(dt) {
+    if (!gameStarted) return;
+    if (gameOver || victory) return;
+
+    elapsed += dt;
+
+    if (bannerT > 0) {
+      bannerT -= dt;
+      if (bannerT <= 0) {
+        waveBannerEl.style.display = "none";
+        waveBannerEl.classList.remove("scary");
+      }
+    }
+
+    if (elapsed >= RUN_DURATION) {
+       victory = true;
+       pausedForChoice = true;
+       modalWrap.style.display = 'flex';
+       modalTitle.textContent = "30:00 — you survived!";
+       modalSub.textContent = "the frog king reigns supreme!";
+       modalTip.textContent = "";
+       choicesWrap.innerHTML = `
+        <div style="text-align:center">
+          <img src="assets/hero.png" width="96">
+          <div style="margin-top:10px;font-size:14px;">
+        congratulations! you survived 30 minutes!
+      </div>
+    </div>
+  `;
+  return;
+}
+
+    player.hp = Math.min(player.hpMax, player.hp + player.regen * dt);
+
+    let mx = 0, my = 0;
+    if (keys.has('w') || keys.has('arrowup')) my -= 1;
+    if (keys.has('s') || keys.has('arrowdown')) my += 1;
+    if (keys.has('a') || keys.has('arrowleft')) mx -= 1;
+    if (keys.has('d') || keys.has('arrowright')) mx += 1;
+
+    if (mx || my) {
+      const L = len(mx,my);
+      const sp = player.speed;
+      player.x = clamp(player.x + (mx/L)*sp*dt, 20, WORLD.w-20);
+      player.y = clamp(player.y + (my/L)*sp*dt, 20, WORLD.h-20);
+      player.faceX = mx/L; player.faceY = my/L;
+    }
+
+    const params = waveParams(elapsed);
+    const pool = availableEnemyPool(elapsed);
+
+    spawnAcc += params.spawnPerSec * dt;
+    while (spawnAcc >= 1) {
+      spawnAcc -= 1;
+      let type = pick(pool);
+      if (params.waveEventActive && Math.random() < 0.45) type = "event";
+      else if (params.inEvent && Math.random() < 0.35) type = "swarm";
+      else if (!params.inEvent && Math.random() < 0.12) type = "swarm";
+      spawnEnemy(type, params);
+    }
+
+    for (const m of eliteMoments) {
+      if (elapsed >= m*60 && !spawnedElitesAt.has(m)) {
+        spawnedElitesAt.add(m);
+        spawnEnemy("elite", params);
+        showBanner(`${String(m).padStart(2,'0')}:00 elite!`, 1.8);
+      }
+    }
+
+    if (elapsed >= 29.5*60 && !triggeredWave.has(295)) {
+      triggeredWave.add(295);
+      showBanner("29:30 HELL RUSH!", 2.2);
+
+      const p2 = waveParams(elapsed);
+      spawnEnemy("reaper", p2);
+      for (let i=0;i<35;i++) spawnEnemy(pick(availableEnemyPool(elapsed)), p2);
+    }
+
+    // Smooth enemies movement
+    player.invuln = Math.max(0, player.invuln - dt);
+    const TURN = 8;
+
+    for (const e of enemies) {
+      const dx = player.x - e.x, dy = player.y - e.y;
+      const d  = Math.hypot(dx,dy) || 1;
+      const ux = dx / d, uy = dy / d;
+
+      e.knock = Math.max(0, e.knock - dt);
+
+      let tx = ux * e.speed;
+      let ty = uy * e.speed;
+
+      if (e.ranged) {
+        const tooClose = 170;
+        const tooFar   = 240;
+
+        if (!e.kite && d < tooClose) e.kite = true;
+        if (e.kite && d > tooFar) e.kite = false;
+
+        if (e.kite) {
+          tx = -ux * e.speed;
+          ty = -uy * e.speed;
+        } else {
+          const sx = -uy, sy = ux;
+          tx = ux * (e.speed * 0.55) + sx * (e.speed * 0.35);
+          ty = uy * (e.speed * 0.55) + sy * (e.speed * 0.35);
+        }
+
+        e.shootCd -= dt;
+        if (e.shootCd <= 0) { e.shootCd = rand(1.4,2.2); enemyShoot(e); }
+      }
+
+      if (e.knock > 0) {
+        tx += -ux * 220;
+        ty += -uy * 220;
+      }
+
+      const a = 1 - Math.exp(-TURN * dt);
+      e.vx = e.vx + (tx - e.vx) * a;
+      e.vy = e.vy + (ty - e.vy) * a;
+
+      e.x += e.vx * dt;
+      e.y += e.vy * dt;
+
+      e.x = clamp(e.x, 20, WORLD.w-20);
+      e.y = clamp(e.y, 20, WORLD.h-20);
+
+      const rr = player.r + e.r;
+      if (dist2(player.x, player.y, e.x, e.y) < rr*rr) {
+        if (player.invuln <= 0) {
+          const endgameDmgMult = elapsed >= 25*60 ? 1.25 : 1.0;
+          player.hp -= Math.max(1, (e.dmg * endgameDmgMult) - player.armor);
+          player.invuln = 0.35;
+          if (player.hp <= 0) {
+            player.hp = 0;
+            gameOver = true;
+            pausedForChoice = true;
+            modalWrap.style.display = 'flex';
+            modalTitle.textContent = "game over.";
+            modalSub.textContent = "press restart.";
+            modalTip.textContent = "";
+            choicesWrap.innerHTML = "";
+          }
+        }
+      }
+    }
+
+    resolveEnemyCollisionsSoftSpatial(enemies, 42, 1.05, 0.48);
+
+    // Weapons tick
+    wandCd -= dt; const ws = wandStats(); if (ws && wandCd<=0) { wandCd=ws.rate; fireWand(); }
+    axeCd -= dt; const ax = axeStats(); if (ax && axeCd<=0) { axeCd=ax.rate; fireAxe(); }
+    lightningCd -= dt; const ls = lightningStats(); if (ls && lightningCd<=0) { lightningCd=ls.rate; lightningStrike(); }
+    waterCd -= dt; const wt = waterStats(); if (wt && waterCd<=0) { waterCd=wt.rate; spawnWater(); }
+
+    const gs = garlicStats();
+    garlicTickCd -= dt;
+    if (gs && garlicTickCd<=0) {
+      garlicTickCd = gs.tick;
+      for (const e of enemies) {
+        const d = Math.sqrt(dist2(player.x, player.y, e.x, e.y));
+        if (d <= gs.radius + e.r) {
+          e.hp -= gs.perTick;
+          e.knock = 0.05;
+          if (player.lifesteal) player.hp = Math.min(player.hpMax, player.hp + gs.perTick * player.lifesteal);
+        }
+      }
+    }
+
+    knifeCd -= dt; const ks = knifeStats(); if (ks && knifeCd<=0) { knifeCd=ks.rate; fireKnife(); }
+    if (weapons.bible.level > 0) updateBible(dt);
+    fireballCd -= dt; const fs = fireballStats(); if (fs && fireballCd<=0) { fireballCd=fs.rate; fireFireball(); }
+    whipCd -= dt; const wh = whipStats(); if (wh && whipCd<=0) { whipCd=wh.rate; whipAttack(); }
+    bombCd -= dt; const bo = bombStats(); if (bo && bombCd<=0) { bombCd=bo.rate; throwBomb(); }
+
+    // Projectiles update
+    for (const p of projectiles) {
+      p.life -= dt;
+      if (p.ax !== undefined) { p.vx += p.ax * dt; p.vy += p.ay * dt; }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (p.kind === "fireball") fx.push({ kind:"trail", x:p.x, y:p.y, t:0.18 });
+      if (p.kind === "axe") p.spin = (p.spin||0) + dt*8;
+    }
+
+    // Enemy shots update
+    for (const s of enemyShots) {
+      s.life -= dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      if (s.life > 0) {
+        const rr = player.r + s.r;
+        if (dist2(player.x, player.y, s.x, s.y) < rr*rr) {
+          if (player.invuln <= 0) {
+            player.hp -= Math.max(1, s.dmg - player.armor);
+            player.invuln = 0.25;
+          }
+          s.life = -1;
+        }
+      }
+    }
+
+    // FX update
+    for (const f of fx) {
+      if (f.kind === "bolt") f.t -= dt;
+      else if (f.kind === "trail") f.t -= dt;
+      else if (f.kind === "explRing") f.t -= dt;
+      else if (f.kind === "waterBottle") f.t += dt;
+      else if (f.kind === "waterSpawn") f.wait -= dt;
+      else if (f.kind === "waterDrop") f.t -= dt;
+      else if (f.kind === "splash") f.t -= dt;
+
+      if (f.kind === "waterBottle") {
+        const t = clamp(f.t / f.dur, 0, 1);
+        const x = f.x0 + (f.x1 - f.x0)*t;
+        const yLin = f.y0 + (f.y1 - f.y0)*t;
+        const arc = Math.sin(t*Math.PI) * 140;
+        const y = yLin - arc;
+
+        f.trailAcc = (f.trailAcc || 0) + dt;
+        if (f.trailAcc > 0.03) {
+          f.trailAcc = 0;
+          fx.push({ kind:"waterDrop", x, y, t:0.22 });
+        }
+      }
+    }
+
+    for (const f of fx) {
+      if (f.kind === "waterSpawn" && f.wait <= 0 && !f._done) {
+        f._done = true;
+        zones.push({ kind:"puddle", x:f.x, y:f.y, r:f.radius, grow:0, tick:f.tick, tickCd:0, perTick:f.perTick, life:f.duration });
+        fx.push({ kind:"splash", x:f.x, y:f.y, r:f.radius*0.55, t:0.25 });
+      }
+    }
+
+    // Zones update
+    for (const z of zones) {
+      if (z.kind === "puddle") {
+        z.life -= dt;
+        z.grow = Math.min(1, (z.grow || 0) + dt * 5.5);
+        z.tickCd -= dt;
+        if (z.tickCd <= 0) {
+          z.tickCd = z.tick;
+          const rr = z.r * (z.grow || 1);
+          for (const e of enemies) {
+            const d = Math.sqrt(dist2(z.x, z.y, e.x, e.y));
+            if (d <= rr + e.r) {
+              e.hp -= z.perTick;
+              e.knock = 0.06;
+              if (player.lifesteal) player.hp = Math.min(player.hpMax, player.hp + z.perTick * player.lifesteal);
+            }
+          }
+        }
+      } else {
+        z.t -= dt;
+      }
+    }
+
+    // Projectile hits + explosions
+    for (const p of projectiles) {
+      if (p.life <= 0) continue;
+
+      if (p.kind === "bomb") {
+        for (const e of enemies) {
+          const rr = p.r + e.r;
+          if (dist2(p.x,p.y,e.x,e.y) < rr*rr) {
+            fx.push({ kind:"explRing", x:p.x, y:p.y, r:p.explodeR, t:0.22 });
+            for (const ee of enemies) {
+              const d = Math.sqrt(dist2(p.x,p.y,ee.x,ee.y));
+              if (d <= p.explodeR + ee.r) { ee.hp -= p.dmg; ee.knock = 0.12; }
+            }
+            p.life = -1;
+            break;
+          }
+        }
+        if (p.life <= 0) continue;
+      }
+
+      if (p.kind === "bomb" && p.life < 0.05) {
+        fx.push({ kind:"explRing", x:p.x, y:p.y, r:p.explodeR, t:0.22 });
+        for (const e of enemies) {
+          const d = Math.sqrt(dist2(p.x,p.y,e.x,e.y));
+          if (d <= p.explodeR + e.r) { e.hp -= p.dmg; e.knock = 0.12; }
+        }
+        p.life = -1;
+        continue;
+      }
+
+      for (const e of enemies) {
+        const rr = p.r + e.r;
+        if (dist2(p.x,p.y,e.x,e.y) < rr*rr) {
+          if (p.kind === "fireball") {
+            fx.push({ kind:"explRing", x:p.x, y:p.y, r:p.explodeR, t:0.22 });
+            for (const ee of enemies) {
+              const d = Math.sqrt(dist2(p.x,p.y,ee.x,ee.y));
+              if (d <= p.explodeR + ee.r) { ee.hp -= p.dmg; ee.knock = 0.10; }
+            }
+            if (p.pierce > 0) { p.pierce--; break; }
+            p.life = -1; break;
+          }
+
+          e.hp -= p.dmg;
+          e.knock = 0.10;
+          if (p.pierce > 0) p.pierce--;
+          else p.life = -1;
+          break;
+        }
+      }
+    }
+
+    // cleanup dead enemies + drops
+    const newEnemies = [];
+    for (const e of enemies) {
+      if (e.hp > 0) { newEnemies.push(e); continue; }
+      const xp = e.elite ? 90 : (e.type === "tank" || e.type === "brute" ? 14 : 8);
+      spawnOrb(e.x, e.y, xp);
+      if (e.elite) spawnChest(e.x, e.y);
+    }
+    enemies = newEnemies;
+
+    // pickup orbs
+    const newOrbs = [];
+    for (const o of orbs) {
+      o.x += o.vx * dt; o.y += o.vy * dt;
+      o.vx *= (1 - 3*dt); o.vy *= (1 - 3*dt);
+      const d = Math.sqrt(dist2(player.x, player.y, o.x, o.y));
+      if (d < player.pickup) {
+        const dx = player.x - o.x, dy = player.y - o.y;
+        const L = len(dx,dy);
+        o.vx += (dx/L)*260*dt;
+        o.vy += (dy/L)*260*dt;
+      }
+      if (d < player.r + o.r + 4) { gainXP(o.xp); continue; }
+      newOrbs.push(o);
+    }
+    orbs = newOrbs;
+
+    // pickup chests
+    const newChests = [];
+    for (const c of chests) {
+      c.bob += dt*3;
+      const d = Math.sqrt(dist2(player.x, player.y, c.x, c.y));
+      if (d < player.r + c.r + 10) { openChest(); continue; }
+      newChests.push(c);
+    }
+    chests = newChests;
+
+    // cleanup
+    projectiles = projectiles.filter(p => p.life > 0);
+    enemyShots = enemyShots.filter(s => s.life > 0);
+    zones = zones.filter(z => (z.kind === "puddle" ? z.life > 0 : z.t > 0));
+    fx = fx.filter(f => {
+      if (f.kind === "bolt") return f.t > 0;
+      if (f.kind === "trail") return f.t > 0;
+      if (f.kind === "explRing") return f.t > 0;
+      if (f.kind === "splash") return f.t > 0;
+      if (f.kind === "waterDrop") return f.t > 0;
+      if (f.kind === "waterBottle") return f.t < f.dur;
+      if (f.kind === "waterSpawn") return !f._done;
+      return false;
+    });
+
+    camera.x = clamp(player.x - innerWidth/2, 0, WORLD.w - innerWidth);
+    camera.y = clamp(player.y - innerHeight/2, 0, WORLD.h - innerHeight);
+
+    updateHudBars();
+
+    const mm = Math.floor(elapsed/60);
+    const ss = Math.floor(elapsed%60).toString().padStart(2,'0');
+    elTimeTop.textContent = `${mm}:${ss}`;
+
+    renderLoadout();
+  }
+
+  // Draw helpers
+  const sx = (x) => x - camera.x;
+  const sy = (y) => y - camera.y;
+
+  function drawFallbackFrog(x, y) {
+    ctx.beginPath();
+    ctx.fillStyle = "#4DBD4A";
+    ctx.arc(x, y, 12, 0, Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(x-7, y-6, 4, 4);
+    ctx.fillRect(x+3, y-6, 4, 4);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(x-6, y-5, 2, 2);
+    ctx.fillRect(x+4, y-5, 2, 2);
+    ctx.fillStyle = "#F6C544";
+    ctx.fillRect(x-6, y-18, 12, 3);
+    ctx.fillRect(x-4, y-21, 2, 3);
+    ctx.fillRect(x-1, y-22, 2, 4);
+    ctx.fillRect(x+2, y-21, 2, 3);
+  }
+
+  function draw() {
+  // clear screen (на всякий)
+  ctx.clearRect(0, 0, innerWidth, innerHeight);
+
+  // === WORLD BACKGROUND (ONE BIG IMAGE) ===
+  const bg = uiImg("bg"); // assets/ui/bg.png
+  if (bg) {
+    // рисуем в координатах экрана, но с учётом камеры
+    ctx.drawImage(bg, -camera.x, -camera.y, WORLD.w, WORLD.h);
+  } else {
+    // если не загрузилось — просто фон
+    ctx.fillStyle = "#A8AD84";
+    ctx.fillRect(0, 0, innerWidth, innerHeight);
+  }
+
+  // дальше твой код (бордеры, зоны, враги и т.д.)
+
+    // Map borders + outside dim
+    const left = -camera.x;
+    const top  = -camera.y;
+    const w = WORLD.w;
+    const h = WORLD.h;
+    ctx.save();
+    ctx.fillStyle = "rgba(0,0,0,.55)";
+    ctx.fillRect(left - 4000, top - 4000, 4000, h + 8000);
+    ctx.fillRect(left + w, top - 4000, 4000, h + 8000);
+    ctx.fillRect(left, top - 4000, w, 4000);
+    ctx.fillRect(left, top + h, w, 4000);
+
+    ctx.strokeStyle = "rgba(255,255,255,.22)";
+    ctx.lineWidth = 6;
+    ctx.strokeRect(left, top, w, h);
+    ctx.strokeStyle = "rgba(3,150,254,.18)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(left+3, top+3, w-6, h-6);
+    ctx.restore();
+
+    // puddles
+    for (const z of zones) {
+      if (z.kind !== "puddle") continue;
+      const rr = z.r * (z.grow ?? 1);
+      ctx.beginPath();
+      ctx.fillStyle = "rgba(3,150,254,.10)";
+      ctx.arc(sx(z.x), sy(z.y), rr, 0, Math.PI*2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.strokeStyle = "rgba(135,8,249,.20)";
+      ctx.lineWidth = 2;
+      ctx.arc(sx(z.x), sy(z.y), rr, 0, Math.PI*2);
+      ctx.stroke();
+    }
+
+    // whip arc visual
+    for (const z of zones) {
+      if (z.kind !== "whip") continue;
+      ctx.save();
+      ctx.translate(sx(z.x), sy(z.y));
+      ctx.rotate(z.a);
+      ctx.beginPath();
+      ctx.moveTo(0,0);
+      ctx.fillStyle = "rgba(63,62,253,.12)";
+      ctx.arc(0,0, z.reach, -z.arc, z.arc);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // FX
+    for (const f of fx) {
+      if (f.kind === "bolt") {
+        const alpha = clamp(f.t / 0.14, 0, 1);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = `rgba(255,255,255,${0.55*alpha})`;
+        ctx.beginPath();
+        ctx.moveTo(sx(f.pts[0].x), sy(f.pts[0].y));
+        for (let i=1;i<f.pts.length;i++) ctx.lineTo(sx(f.pts[i].x), sy(f.pts[i].y));
+        ctx.stroke();
+      } else if (f.kind === "waterBottle") {
+        const t = clamp(f.t / f.dur, 0, 1);
+        const x = f.x0 + (f.x1 - f.x0)*t;
+        const yLin = f.y0 + (f.y1 - f.y0)*t;
+        const arc = Math.sin(t*Math.PI) * 140;
+        const y = yLin - arc;
+        ctx.beginPath();
+        ctx.fillStyle = "rgba(255,255,255,.85)";
+        ctx.arc(sx(x), sy(y), 4.5, 0, Math.PI*2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.fillStyle = "rgba(3,150,254,.35)";
+        ctx.arc(sx(x), sy(y), 9, 0, Math.PI*2);
+        ctx.fill();
+      } else if (f.kind === "waterDrop") {
+        const alpha = clamp(f.t / 0.22, 0, 1);
+        ctx.beginPath();
+        ctx.fillStyle = `rgba(3,150,254,${0.25*alpha})`;
+        ctx.arc(sx(f.x), sy(f.y), 6, 0, Math.PI*2);
+        ctx.fill();
+      } else if (f.kind === "explRing") {
+        const alpha = clamp(f.t / 0.22, 0, 1);
+        ctx.beginPath();
+        ctx.strokeStyle = `rgba(240,12,116,${0.55*alpha})`;
+        ctx.lineWidth = 3;
+        ctx.arc(sx(f.x), sy(f.y), f.r*(1.05 - alpha*0.25), 0, Math.PI*2);
+        ctx.stroke();
+      } else if (f.kind === "splash") {
+        const alpha = clamp(f.t / 0.25, 0, 1);
+        ctx.beginPath();
+        ctx.strokeStyle = `rgba(3,150,254,${0.45*alpha})`;
+        ctx.lineWidth = 2;
+        ctx.arc(sx(f.x), sy(f.y), f.r*(1.25 - alpha*0.35), 0, Math.PI*2);
+        ctx.stroke();
+      } else if (f.kind === "trail") {
+        const alpha = clamp(f.t / 0.18, 0, 1);
+        ctx.beginPath();
+        ctx.fillStyle = `rgba(240,12,116,${0.22*alpha})`;
+        ctx.arc(sx(f.x), sy(f.y), 10, 0, Math.PI*2);
+        ctx.fill();
+      }
+    }
+
+    // orbs
+    for (const o of orbs) {
+      const im = uiImg("xp_orb");
+      if (im) ctx.drawImage(im, sx(o.x)-16, sy(o.y)-16, 32, 32);
+      else {
+        ctx.beginPath();
+        ctx.fillStyle = "#0396FE";
+        ctx.globalAlpha = 0.9;
+        ctx.arc(sx(o.x), sy(o.y), o.r, 0, Math.PI*2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    // chests
+    for (const c of chests) {
+      const y = sy(c.y) + Math.sin(c.bob)*2;
+      const im = uiImg("chest");
+      if (im) ctx.drawImage(im, sx(c.x)-16, y-16, 32, 32);
+      else {
+        ctx.beginPath();
+        ctx.fillStyle = "rgba(240,12,116,.95)";
+        ctx.arc(sx(c.x), y, c.r+2, 0, Math.PI*2);
+        ctx.fill();
+      }
+    }
+
+    // enemy shots
+    for (const s of enemyShots) {
+      ctx.beginPath();
+      ctx.fillStyle = "rgba(240,12,116,.85)";
+      ctx.arc(sx(s.x), sy(s.y), s.r, 0, Math.PI*2);
+      ctx.fill();
+    }
+
+    // projectiles
+    for (const p of projectiles) {
+      if (p.kind === "wand") {
+        ctx.beginPath();
+        ctx.fillStyle = "rgba(211,19,225,.95)";
+        ctx.arc(sx(p.x), sy(p.y), p.r, 0, Math.PI*2);
+        ctx.fill();
+      } else if (p.kind === "axe") {
+        ctx.save();
+        ctx.translate(sx(p.x), sy(p.y));
+        ctx.rotate(p.spin || 0);
+        ctx.fillStyle = "rgba(63,62,253,.95)";
+        ctx.beginPath();
+        ctx.moveTo(-7,-3); ctx.lineTo(8,0); ctx.lineTo(-7,3); ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      } else if (p.kind === "knife") {
+        ctx.save();
+        ctx.translate(sx(p.x), sy(p.y));
+        ctx.rotate(Math.atan2(p.vy,p.vx));
+        ctx.fillStyle = "rgba(3,150,254,.95)";
+        ctx.beginPath();
+        ctx.moveTo(-6,-2); ctx.lineTo(6,0); ctx.lineTo(-6,2); ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      } else if (p.kind === "fireball") {
+        ctx.beginPath();
+        ctx.fillStyle = "rgba(240,12,116,.92)";
+        ctx.arc(sx(p.x), sy(p.y), p.r, 0, Math.PI*2);
+        ctx.fill();
+      } else if (p.kind === "bomb") {
+        ctx.beginPath();
+        ctx.fillStyle = "rgba(255,255,255,.88)";
+        ctx.arc(sx(p.x), sy(p.y), p.r, 0, Math.PI*2);
+        ctx.fill();
+      }
+    }
+
+    // orbitals (FIXED ✅)
+    for (const b of orbitals) {
+      const bx = player.x + Math.cos(b.a) * b.r;
+      const by = player.y + Math.sin(b.a) * b.r;
+      ctx.beginPath();
+      ctx.fillStyle = "rgba(63,62,253,.92)";
+      ctx.arc(sx(bx), sy(by), 9, 0, Math.PI*2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.fillStyle = "rgba(255,255,255,.75)";
+      ctx.arc(sx(bx), sy(by), 2.5, 0, Math.PI*2);
+      ctx.fill();
+    }
+
+    // enemies
+    for (const e of enemies) {
+      const im = enemyImg(e.type);
+      if (im) ctx.drawImage(im, sx(e.x)-16, sy(e.y)-16, 32, 32);
+      else {
+        ctx.beginPath();
+        ctx.fillStyle = e.color;
+        ctx.globalAlpha = 0.95;
+        ctx.arc(sx(e.x), sy(e.y), e.r, 0, Math.PI*2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    // garlic aura (soft)
+    const gs = garlicStats();
+    if (gs) {
+      const pulse = 0.97 + 0.03*Math.sin(elapsed*2);
+      ctx.beginPath();
+      ctx.fillStyle = "rgba(135,8,249,.05)";
+      ctx.arc(sx(player.x), sy(player.y), gs.radius*pulse, 0, Math.PI*2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.strokeStyle = "rgba(211,19,225,.10)";
+      ctx.lineWidth = 2;
+      ctx.arc(sx(player.x), sy(player.y), gs.radius*pulse, 0, Math.PI*2);
+      ctx.stroke();
+    }
+
+    // player
+    const himg = heroImg();
+    if (himg) ctx.drawImage(himg, sx(player.x)-16, sy(player.y)-16, 32, 32);
+    else drawFallbackFrog(sx(player.x), sy(player.y));
+
+    // player HP bar above character
+    const barW = 48, barH = 6;
+    const px = sx(player.x) - barW/2;
+    const py = sy(player.y) - player.r - 18;
+    ctx.fillStyle = "rgba(0,0,0,.70)";
+    ctx.fillRect(px, py, barW, barH);
+    ctx.fillStyle = "rgba(255,255,255,.85)";
+    ctx.fillRect(px, py, barW * clamp(player.hp/player.hpMax,0,1), barH);
+  }
+
+  // Loop
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.033, (now - last)/1000);
+    last = now;
+
+    if (!paused && !pausedForChoice) step(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  updateHudBars();
+
+// ================= GUIDE =================
+function toggleGuide() {
+  const isOpen = guideModal.style.display === 'flex';
+
+  // закрытие
+  if (isOpen) {
+    guideModal.style.display = 'none';
+    return;
+  }
+
+  // не открывать во время апгрейда
+  if (pausedForChoice) return;
+
+  guideContent.innerHTML = `
+    <div style="display:grid;gap:10px;font-size:14px">
+      <div class="guideRow">wand + tome = <b>holy wand</b></div>
+      <div class="guideRow">knife + bracer = <b>thousand knives</b></div>
+      <div class="guideRow">bible + candelabra = <b>unholy orbit</b></div>
+      <div class="guideRow">fireball + spinach = <b>hellfire</b></div>
+      <div class="guideRow">whip + heart = <b>bloody whip</b></div>
+      <div class="guideRow">bomb + candelabra = <b>big bomb</b></div>
+    </div>
+  `;
+
+  guideModal.style.display = 'flex';
+  
+}
+guideBtn.onclick = toggleGuide;
+guideModal.addEventListener('click', (e) => {
+  if (e.target === guideModal) {
+    guideModal.style.display = 'none';
+  }
+});
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && guideModal.style.display === 'flex') {
+    guideModal.style.display = 'none';
+  }
+});
+})(); //
+</script>
+</body>
+</html>
